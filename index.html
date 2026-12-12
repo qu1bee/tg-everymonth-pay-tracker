@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Мои платежи — Telegram Mini App</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-bar">
+        <div class="top-bar__title-group">
+          <h1 id="app-title" class="top-bar__title">Мои платежи</h1>
+          <span id="storage-badge" class="storage-badge" title="Где хранятся данные">
+            Локально
+          </span>
+        </div>
+        <div class="top-bar__actions">
+          <button
+            id="theme-toggle-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Переключить тему"
+            title="Переключить тему"
+          >
+            🌙
+          </button>
+          <button
+            id="settings-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Настройки и резервная копия"
+            title="Настройки и резервная копия"
+          >
+            ⚙️
+          </button>
+        </div>
+      </header>
+
+      <section class="month-bar" aria-label="Выбор месяца">
+        <button
+          id="prev-month-btn"
+          class="month-nav-btn"
+          type="button"
+          aria-label="Предыдущий месяц"
+        >
+          ‹
+        </button>
+        <div class="month-bar__center">
+          <span id="current-month-label" class="month-bar__label">Декабрь 2026</span>
+          <button id="today-month-btn" class="today-chip hidden" type="button">
+            Сегодня
+          </button>
+        </div>
+        <button
+          id="next-month-btn"
+          class="month-nav-btn"
+          type="button"
+          aria-label="Следующий месяц"
+        >
+          ›
+        </button>
+      </section>
+
+      <section class="summary-card" aria-label="Сводка платежей">
+        <div class="summary-card__top">
+          <div>
+            <div class="summary-card__eyebrow">Осталось заплатить</div>
+            <div id="summary-remaining" class="summary-card__amount">0 ₽</div>
+          </div>
+          <div id="overdue-badge" class="overdue-badge hidden">
+            0 просрочено
+          </div>
+        </div>
+
+        <div class="summary-stats">
+          <div class="stat-pill">
+            <span class="stat-pill__label">Регулярные</span>
+            <span id="summary-recurring" class="stat-pill__value">0 ₽</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-pill__label">Разовые и долги</span>
+            <span id="summary-onetime" class="stat-pill__value">0 ₽</span>
+          </div>
+        </div>
+
+        <div class="progress-block">
+          <div class="progress-block__meta">
+            <span id="summary-progress-text">Оплачено 0 ₽ из 0 ₽</span>
+            <span id="summary-progress-percent" class="progress-block__percent">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div id="summary-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <button
+          id="toggle-categories-btn"
+          class="categories-toggle"
+          type="button"
+          aria-expanded="false"
+        >
+          <span>По категориям</span>
+          <span id="categories-chevron" class="categories-toggle__chevron">▾</span>
+        </button>
+        <div id="categories-breakdown" class="categories-breakdown hidden"></div>
+      </section>
+
+      <nav class="filter-bar" aria-label="Фильтр платежей">
+        <button class="filter-chip is-active" type="button" data-filter="all">
+          Все <span class="filter-chip__count" data-count-for="all">0</span>
+        </button>
+        <button class="filter-chip" type="button" data-filter="unpaid">
+          К оплате <span class="filter-chip__count" data-count-for="unpaid">0</span>
+        </button>
+        <button class="filter-chip" type="button" data-filter="recurring">
+          Регулярные <span class="filter-chip__count" data-count-for="recurring">0</span>
+        </button>
+        <button class="filter-chip" type="button" data-filter="one_time">
+          Разовые <span class="filter-chip__count" data-count-for="one_time">0</span>
+        </button>
+        <button class="filter-chip" type="button" data-filter="paid">
+          Оплачено <span class="filter-chip__count" data-count-for="paid">0</span>
+        </button>
+      </nav>
+
+      <main class="payments-section">
+        <div id="payments-list" class="payments-list"></div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <div class="empty-state__emoji">💸</div>
+          <h2 id="empty-state-title" class="empty-state__title">Пока нет платежей</h2>
+          <p id="empty-state-desc" class="empty-state__desc">
+            Добавьте аренду, подписки, ЖКХ или разовые покупки и долги, чтобы всегда видеть, сколько нужно заплатить.
+          </p>
+          <div class="empty-state__actions">
+            <button id="empty-add-btn" class="btn btn-primary" type="button">
+              + Добавить платёж
+            </button>
+            <button id="empty-sample-btn" class="btn btn-secondary" type="button">
+              Загрузить пример
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="floating-cta">
+      <button id="add-payment-btn" class="btn btn-primary btn-fab" type="button">
+        + Добавить платёж
+      </button>
+    </div>
+
+    <!-- Add / Edit Bottom Sheet -->
+    <div id="payment-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="sheet">
+        <div class="sheet__handle"></div>
+        <div class="sheet__header">
+          <h2 id="payment-sheet-title" class="sheet__title">Новый платёж</h2>
+          <button
+            id="close-payment-sheet"
+            class="icon-btn icon-btn--small"
+            type="button"
+            aria-label="Закрыть"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div id="quick-templates-section" class="quick-templates">
+          <div class="field-label">Быстрый выбор</div>
+          <div id="quick-templates-list" class="quick-templates__list"></div>
+        </div>
+
+        <form id="payment-form" class="sheet__form" novalidate>
+          <div class="segmented" role="group" aria-label="Тип платежа">
+            <button
+              id="type-recurring-btn"
+              class="segmented__btn is-active"
+              type="button"
+              data-type="recurring"
+            >
+              Регулярный
+            </button>
+            <button
+              id="type-onetime-btn"
+              class="segmented__btn"
+              type="button"
+              data-type="one_time"
+            >
+              Разовый / долг
+            </button>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="input-title">Название</label>
+            <input
+              id="input-title"
+              class="input"
+              type="text"
+              placeholder="Например: Аренда квартиры"
+              maxlength="120"
+              required
+            />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label" for="input-amount">Сумма (₽)</label>
+              <input
+                id="input-amount"
+                class="input"
+                type="text"
+                inputmode="decimal"
+                placeholder="15000"
+                required
+              />
+            </div>
+
+            <div id="field-due-day" class="field">
+              <label class="field-label" for="input-due-day">День оплаты (1–31)</label>
+              <input
+                id="input-due-day"
+                class="input"
+                type="number"
+                min="1"
+                max="31"
+                inputmode="numeric"
+                placeholder="Например: 10"
+              />
+            </div>
+
+            <div id="field-due-date" class="field hidden">
+              <label class="field-label" for="input-due-date">Срок оплаты</label>
+              <input id="input-due-date" class="input" type="date" />
+            </div>
+          </div>
+
+          <div id="field-partial-paid" class="field hidden">
+            <label class="field-label" for="input-paid-amount">Уже внесено (₽, если частично)</label>
+            <input
+              id="input-paid-amount"
+              class="input"
+              type="text"
+              inputmode="decimal"
+              placeholder="0"
+            />
+          </div>
+
+          <div class="field">
+            <div class="field-label">Категория</div>
+            <div id="category-picker" class="category-picker"></div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="input-note">Заметка (необязательно)</label>
+            <input
+              id="input-note"
+              class="input"
+              type="text"
+              placeholder="Комментарий или реквизиты"
+              maxlength="240"
+            />
+          </div>
+
+          <div id="form-error" class="form-error hidden"></div>
+
+          <div class="sheet__footer">
+            <button id="save-payment-btn" class="btn btn-primary btn-full" type="submit">
+              Сохранить
+            </button>
+            <button
+              id="delete-payment-btn"
+              class="btn btn-danger btn-full hidden"
+              type="button"
+            >
+              Удалить платёж
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Settings / Backup Bottom Sheet -->
+    <div id="settings-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="sheet">
+        <div class="sheet__handle"></div>
+        <div class="sheet__header">
+          <h2 class="sheet__title">Данные и резервная копия</h2>
+          <button
+            id="close-settings-sheet"
+            class="icon-btn icon-btn--small"
+            type="button"
+            aria-label="Закрыть"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="settings-body">
+          <div class="settings-info-box">
+            <div class="settings-info-box__title">Хранилище</div>
+            <div id="settings-storage-desc" class="settings-info-box__desc">
+              Данные сохраняются локально в браузере.
+            </div>
+          </div>
+
+          <div class="settings-actions">
+            <button id="load-sample-btn" class="btn btn-secondary btn-full" type="button">
+              ✨ Загрузить пример платежей
+            </button>
+            <button id="export-download-btn" class="btn btn-secondary btn-full" type="button">
+              💾 Скачать резервную копию (JSON)
+            </button>
+            <button id="export-copy-btn" class="btn btn-secondary btn-full" type="button">
+              📋 Скопировать JSON в буфер
+            </button>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="import-file-input">Импорт из файла JSON</label>
+            <input
+              id="import-file-input"
+              class="input input--file"
+              type="file"
+              accept=".json,application/json"
+            />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="import-json-text">Или вставьте JSON вручную</label>
+            <textarea
+              id="import-json-text"
+              class="input textarea"
+              rows="3"
+              placeholder='{"version": 1, "items": [...]}'
+            ></textarea>
+            <button id="import-paste-btn" class="btn btn-secondary btn-full" type="button">
+              Импортировать из текста
+            </button>
+          </div>
+
+          <button id="clear-all-btn" class="btn btn-danger btn-full" type="button">
+            🗑️ Очистить все данные
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-app Confirm Dialog (fallback outside Telegram) -->
+    <div id="confirm-dialog" class="dialog-backdrop hidden" role="alertdialog" aria-modal="true">
+      <div class="dialog">
+        <p id="confirm-message" class="dialog__message"></p>
+        <div class="dialog__actions">
+          <button id="confirm-cancel-btn" class="btn btn-secondary" type="button">Отмена</button>
+          <button id="confirm-ok-btn" class="btn btn-danger" type="button">Подтвердить</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
